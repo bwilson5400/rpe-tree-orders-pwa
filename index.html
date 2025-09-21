@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RPE Tree Orders</title>
+  <style>
+    :root {
+      --bg-color: #130f20;
+      --primary-color: #6a0dad;
+      --secondary-color: #2e1b47;
+      --text-color: #f5f5fa;
+      --card-bg: #1f1433;
+      --accent-color: #9366e0;
+    }
+    body {
+      margin:0;
+      font-family: Arial, sans-serif;
+      background: var(--bg-color);
+      color: var(--text-color);
+    }
+    header {
+      background: var(--secondary-color);
+      padding: 10px;
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+    }
+    header h1 {
+      margin:0;
+      font-size:1.4em;
+    }
+    nav button {
+      background: transparent;
+      border:none;
+      color: var(--text-color);
+      margin-left: 10px;
+      padding:8px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.9em;
+    }
+    nav button.active {
+      background: var(--primary-color);
+    }
+    main {
+      padding: 20px;
+    }
+    .tab { display: none; }
+    .tab.active { display: block; }
+    .form-group { margin-bottom: 10px; }
+    label { display:block; margin-bottom:4px; }
+    input[type=text], input[type=tel], input[type=date], select {
+      width:100%;
+      padding:8px;
+      border-radius:4px;
+      border:none;
+      background: var(--card-bg);
+      color: var(--text-color);
+    }
+    input[type=date]::-webkit-calendar-picker-indicator {
+      filter: invert(1);
+    }
+    input[type=checkbox] { margin-right:5px; }
+    button.submit-btn {
+      background: var(--primary-color);
+      color:#fff;
+      border:none;
+      padding:10px 20px;
+      border-radius:4px;
+      cursor:pointer;
+      font-size:1em;
+    }
+    .message  margin-top:10px; color: #76c893; }
+    table {
+      width:100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th, td {
+      padding:6px 8px;
+      border-bottom: 1px solid var(--secondary-color);
+    }
+    th {
+      text-align:left;
+      background: var(--secondary-color);
+    }
+    #schedule-controls, #profile-controls {
+      margin-bottom:10px;
+      display:flex;
+      flex-wrap:wrap;
+      gap: 10px;
+      align-items:center;
+    }
+    .summary {
+      margin-top:10px;
+      padding:10px;
+      background: var(--card-bg);
+      border-radius:4px;
+    }
+    footer {
+      text-align:center;
+      padding:10px;
+      font-size:0.8em;
+      background: var(--secondary-color);
+      color: var(--accent-color);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>RPE Tree Orders</h1>
+    <nav>
+      <button id="nav-orders" class="active" data-target="orders">Orders</button>
+      <button id="nav-schedule" data-target="schedule">Schedule</button>
+      <button id="nav-profile" data-target="profile">Seller Profile</button>
+    </nav>
+  </header>
+  <main>
+    <!-- Orders Tab -->
+    <section id="orders" class="tab active">
+      <h2>Create Order</h2>
+      <div class="form-group">
+        <label for="order-name">Customer Name</label>
+        <input type="text" id="order-name" required>
+      </div>
+      <div class="form-group">
+        <label for="order-phone">Phone</label>
+        <input type="tel" id="order-phone" required>
+      </div>
+      <div class="form-group">
+        <label for="order-address">Address</label>
+        <input type="text" id="order-address" required>
+      </div>
+      <div class="form-group">
+        <label for="order-product">Tree Type</label>
+        <select id="order-product">
+          <option value="original">Original - $99</option>
+          <option value="7.5">7.5 - $179</option>
+          <option value="premium">Premium - $399</option>
+          <option value="installOnly">No Tree (Install Only) - $40</option>
+        </select>
+      </div>
+      <div class="form-group" id="addon-row">
+        <label><input type="checkbox" id="order-addon"> Install (+$25)</label>
+      </div>
+      <div class="form-group">
+        <label for="order-date">Date</label>
+        <input type="date" id="order-date">
+      </div>
+      <div class="form-group">
+        <label for="order-time">Time</label>
+        <select id="order-time"></select>
+      </div>
+      <div class="form-group">
+        <label for="order-seller">Seller Name</label>
+        <input type="text" id="order-seller" placeholder="Seller handling this order">
+      </div>
+      <button class="submit-btn" id="submit-order-btn">Submit Order</button>
+      <div id="order-message" class="message"></div>
+    </section>
+
+    <!-- Schedule Tab -->
+    <section id="schedule" class="tab">
+      <h2>Daily Schedule</h2>
+      <div id="schedule-controls">
+        <label>
+          Select Date:
+          <input type="date" id="schedule-date">
+        </label>
+        <button class="submit-btn" id="print-schedule-btn">Print Day</button>
+      </div>
+      <div id="schedule-container"></div>
+    </section>
+
+    <!-- Seller Profile Tab -->
+    <section id="profile" class="tab">
+      <h2>Seller Profile</h2>
+      <div id="profile-controls">
+        <label>Seller Name:
+          <input type="text" id="profile-seller-name">
+        </label>
+        <label>Select Date:
+          <input type="date" id="profile-date">
+        </label>
+      </div>
+      <div id="profile-summary" class="summary"></div>
+    </section>
+  </main>
+  <footer>
+    RPE Tree Orders PWA
+  </footer>
+
+<script>
+(function() {
+  // Default configuration
+  const defaultConfig = {
+    startDate: '2025-11-15',
+    endDate: '2025-12-22',
+    startHour: 8,
+    endHour: 17, // last start time (5pm -> 5pm to 6pm)
+    slotsPerHour: 3,
+    products: {
+      original: { name: 'Original', price: 99, commission: 10 },
+      '7.5': { name: '7.5', price: 179, commission: 20 },
+      premium: { name: 'Premium', price: 399, commission: 50 },
+      installOnly: { name: 'Install Only', price: 40, commission: 0 }
+    },
+    addon: { name: 'Install', price: 25, bonusCommission: 5 }
+  };
+
+  // Load config & orders from localStorage
+  let config = JSON.parse(localStorage.getItem('rpe_config') || 'null') || defaultConfig;
+  let orders = JSON.parse(localStorage.getItem('rpe_orders') || '[]');
+
+  function saveOrders() {
+    localStorage.setItem('rpe_orders', JSON.stringify(orders));
+  }
+  function saveConfig() {
+    localStorage.setItem('rpe_config', JSON.stringify(config));
+  }
+  function getHourOptions() {
+    const list = [];
+    for (let h = config.startHour; h <= config.endHour; h++) {
+      list.push(h);
+    }
+    return list;
+  }
+  function formatHour(h) {
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    let hour12 = h % 12;
+    if (hour12 === 0) hour12 = 12;
+    return `${hour12}:00 ${ampm}`;
+  }
+  function updateTimeOptions(dateStr) {
+    const select = document.getElementById('order-time');
+    select.innerHTML = '';
+    if (!dateStr) return;
+    const hours = getHourOptions();
+    hours.forEach(h => {
+      const count = orders.filter(o => o.date === dateStr && o.time === h).length;
+      if (count < config.slotsPerHour) {
+        const opt = document.createElement('option');
+        opt.value = h;
+        opt.textContent = formatHour(h);
+        select.appendChild(opt);
+
+      }
+    });
+    if (select.options.length === 0) {
+      const opt = document.createElement('option');
+      opt.disabled = true;
+      opt.textContent = 'No slots available';
+      select.appendChild(opt);
+    }
+  }
+
+  // Nav switching
+  document.querySelectorAll('nav button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const target = btn.getAttribute('data-target');
+      document.querySelectorAll('.tab').forEach(sec => {
+        sec.classList.remove('active');
+        if (sec.id === target) sec.classList.add('active');
+      });
+    });
+  });
+
+  // Initialize date inputs
+  const orderDateInput = document.getElementById('order-date');
+  const scheduleDateInput = document.getElementById('schedule-date');
+  const profileDateInput = document.getElementById('profile-date');
+  [orderDateInput, scheduleDateInput, profileDateInput].forEach(inp => {
+    inp.min = config.startDate;
+    inp.max = config.endDate;
+  });
+
+  // On date change update time options
+  orderDateInput.addEventListener('change', (e) => {
+    updateTimeOptions(e.target.value);
+  });
+
+  // Hide add-on row when installOnly selected
+  const productSelect = document.getElementById('order-product');
+  productSelect.addEventListener('change', (e) => {
+    const addonRow = document.getElementById('addon-row');
+    if (e.target.value === 'installOnly') {
+      addonRow.style.display = 'none';
+      document.getElementById('order-addon').checked = true; // set install for install only orders
+    } else {
+      addonRow.style.display = '';
+      document.getElementById('order-addon').checked = false;
+    }
+  });
+
+  // Submit order
+  document.getElementById('submit-order-btn').addEventListener('click', () => {
+    const name = document.getElementById('order-name').value.trim();
+    const phone = document.getElementById('order-phone').value.trim();
+    const addr = document.getElementById('order-address').value.trim();
+    const prod = productSelect.value;
+    const addon = document.getElementById('order-addon').checked;
+    const date = orderDateInput.value;
+    const time = parseInt(document.getElementById('order-time').value);
+    const seller = document.getElementById('order-seller').value.trim();
+    const msgDiv = document.getElementById('order-message');
+    msgDiv.textContent = '';
+
+    if (!name || !phone || !addr || !date || isNaN(time)) {
+      msgDiv.textContent = 'Please fill all required fields.';
+      msgDiv.style.color = '#e26d5c';
+      return;
+    }
+    // Check capacity again
+    const count = orders.filter(o => o.date === date && o.time === time).length;
+    if (count >= config.slotsPerHour) {
+      msgDiv.textContent = 'Selected time is full. Please choose another.';
+      msgDiv.style.color = '#e26d5c';
+      updateTimeOptions(date);
+      return;
+    }
+    const order = {
+      id: Date.now(),
+      name,
+      phone,
+      address: addr,
+      product: prod,
+      addon,
+      date,
+      time,
+      seller,
+      created: new Date().toISOString()
+    };
+    orders.push(order);
+    saveOrders();
+    msgDiv.textContent = 'Order saved successfully!';
+    msgDiv.style.color = '#76c893';
+    // Clear fields
+    document.getElementById('order-name').value = '';
+    document.getElementById('order-phone').value = '';
+    document.getElementById('order-address').value = '';
+    document.getElementById('order-seller').value = '';
+    document.getElementById('order-addon').checked = false;
+    productSelect.value = 'original';
+    document.getElementById('order-date').value = '';
+    document.getElementById('order-time').innerHTML = '';
+  });
+
+  // Render schedule for date
+  function renderSchedule(dateStr) {
+    const container = document.getElementById('schedule-container');
+    container.innerHTML = '';
+    if (!dateStr) return;
+    const dayOrders = orders.filter(o => o.date === dateStr).sort((a,b) => a.time - b.time);
+    if (dayOrders.length === 0) {
+      container.innerHTML = '<p>No orders for this date.</p>';
+      return;
+    }
+    const table = document.createElement('table');
+    const thead = document.createElement('thead');
+    thead.innerHTML = '<tr><th>Time</th><th>Name</th><th>Address</th><th>Tree</th><th>Install</th><th>Seller</th></tr>';
+    table.appendChild(thead);
+    const tbody = document.createElement('tbody');
+    dayOrders.forEach(o => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${formatHour(o.time)}</td><td>${o.name}</td><td>${o.address}</td><td>${config.products[o.product].name}</td><td>${o.addon ? 'Yes' : 'No'}</td><td>${o.seller || ''}</td>`;
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    container.appendChild(table);
+  }
+
+  scheduleDateInput.addEventListener('change', (e) => {
+    renderSchedule(e.target.value);
+  });
+
+  // Print schedule
+  document.getElementById('print-schedule-btn').addEventListener('click', () => {
+    const dateStr = scheduleDateInput.value;
+    if (!dateStr) return;
+    const dayOrders = orders.filter(o => o.date === dateStr).sort((a,b) => a.time - b.time);
+    let html = '<html><head><title>Schedule</title><style>body{font-family:Arial; padding:20px;} table{width:100%; border-collapse:collapse;} th,td{border:1px solid #ccc; padding:5px; text-align:left;} th{background:#f2f2f2;
+}</style></head><body>';
+    html += `<h3>Schedule for ${dateStr}</h3>`;
+    html += '<table><thead><tr><th>Time</th><th>Name</th><th>Address</th><th>Tree</th><th>Install</th><th>Seller</th></tr></thead><tbody>';
+    dayOrders.forEach(o => {
+      html += `<tr><td>${formatHour(o.time)}</td><td>${o.name}</td><td>${o.address}</td><td>${config.products[o.product].name}</td><td>${o.addon ? 'Yes' : 'No'}</td><td>${o.seller || ''}</td></tr>`;
+    });
+    html += '</tbody></table></body></html>';
+    const win = window.open('','','width=800,height=600');
+    win.document.write(html);
+    win.document.close();
+    win.focus();
+    win.print();
+    win.close();
+  });
+
+  // Seller profile
+  const profileSellerInput = document.getElementById('profile-seller-name');
+  profileSellerInput.addEventListener('input', () => {
+    localStorage.setItem('rpe_seller_name', profileSellerInput.value);
+    renderProfile();
+  });
+  profileDateInput.addEventListener('change', () => {
+    renderProfile();
+  });
+
+  function renderProfile() {
+    const seller = profileSellerInput.value.trim();
+    const dateStr = profileDateInput.value;
+    const summaryDiv = document.getElementById('profile-summary');
+    summaryDiv.innerHTML = '';
+    if (!seller || !dateStr) return;
+    const dayOrders = orders.filter(o => o.date === dateStr && o.seller && o.seller.toLowerCase() === seller.toLowerCase());
+    if (dayOrders.length === 0) {
+      summaryDiv.innerHTML = '<p>No orders for this seller on this date.</p>';
+      return;
+    }
+    let totalCommission = 0;
+    let totalOrders = 0;
+    let totalRevenue = 0;
+    dayOrders.forEach(o => {
+      const prodInfo = config.products[o.product];
+      const baseComm = prodInfo.commission;
+      const installBonus = (o.addon || o.product === 'installOnly') ? config.addon.bonusCommission : 0;
+      totalCommission += baseComm + installBonus;
+      totalOrders += 1;
+      totalRevenue += prodInfo.price + (o.addon && o.product !== 'installOnly' ? config.addon.price : 0) + (o.product === 'installOnly' ? 0 : 0);
+    });
+    const html = `<p>Total Orders: ${totalOrders}</p><p>Total Commission: $${totalCommission.toFixed(2)}</p>`;
+    summaryDiv.innerHTML = html;
+  }
+
+  // Restore seller name
+  const storedSellerName = localStorage.getItem('rpe_seller_name');
+  if (storedSellerName) {
+    profileSellerInput.value = storedSellerName;
+  }
+
+  // Set default to today's date if within range
+  const today = new Date().toISOString().split('T')[0];
+  if (today >= config.startDate && today <= config.endDate) {
+    orderDateInput.value = today;
+    scheduleDateInput.value = today;
+    profileDateInput.value = today;
+    updateTimeOptions(today);
+    renderSchedule(today);
+    renderProfile();
+  } else {
+    updateTimeOptions(config.startDate);
+  }
+})();
+</script>
+</body>
+</html>
